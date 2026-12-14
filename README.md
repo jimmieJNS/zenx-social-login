@@ -5,7 +5,7 @@ Native OAuth/OIDC login for Zen Cart 2.2 — no OneAll or other intermediary. 13
 - **Version:** v1.1.0
 - **Requires:** Zen Cart 2.2.0–2.2.2
 - **Author:** zenX
-- **Repository:** `JimmyJNS/zenx-social-login` (to be created — see the setup checklist in the main zenx repo)
+- **Repository:** `jimmieJNS/zenx-social-login` (to be created — see the setup checklist in the main zenx repo)
 
 ## Install
 
