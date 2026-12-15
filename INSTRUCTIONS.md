@@ -1,63 +1,56 @@
-# zenX Native Social Login — Instructions
-
-Version v1.1.0 · Requires Zen Cart 2.2.0, 2.2.1 or 2.2.2 · Author: zenX
+# zenX Native Social Login — Instructions (v1.1.0)
 
 ## What it does
 
-Native OAuth/OIDC login for Zen Cart 2.2 — no OneAll or other intermediary. Providers: Facebook, Google, Apple, Microsoft, Amazon, PayPal, X, LinkedIn, GitHub, Yahoo, Discord, Spotify and Twitch. Buttons show on the login, create-account and My Account pages, only for providers you have enabled and saved credentials for. Reddit is intentionally omitted: its OAuth profile does not provide an email address for store accounts.
-
-## Requirements
-
-Zen Cart 2.2.x only. A developer app / OAuth client for each provider you want to use, with the callback (return) URL the plugin shows you added to that app. No other plugin required.
+Native OAuth/OIDC customer login, no intermediary: Facebook, Google, Apple, Microsoft, Amazon, PayPal, X, LinkedIn, GitHub, Yahoo, Discord, Spotify and Twitch. Buttons show only for providers you configure; accounts can be created and auto-linked by verified email (both toggleable). Requires PHP cURL and HTTPS.
 
 ## Install
 
-1. In your Zen Cart admin, go to **Modules > Plugin Manager**.
-2. If the plugin is already listed, skip to step 4. Otherwise, upload the
-   plugin folder (`JnsSocialLogin`) into your store's
-   `zc_plugins/` directory, keeping the version folder inside it
-   (`zc_plugins/JnsSocialLogin/v1.1.0/`).
-3. In **Modules > Plugin Manager**, find the plugin in the list and click
-   **Install**. The installer creates the tables and settings it needs.
-4. If your admin profile does not see the new menu item, go to
-   **Admin > Admins > Admin Profiles**, edit your profile, and tick the
-   new page.
-5. Test on a copy of your store first if you can, and take a backup
-   (files + database) before installing any plugin.
+1. Back up your store files and database.
+2. Unzip the package and copy the `JnsSocialLogin` folder into your store so the plugin files sit at exactly `zc_plugins/JnsSocialLogin/v1.1.0/` (i.e. `zc_plugins/JnsSocialLogin/v1.1.0/manifest.php` must exist). Do not copy the `admin/` or `catalog/` folders into your store root — encapsulated plugins load from `zc_plugins/` only.
+3. In Zen Cart admin go to **Modules > Plugin Manager**, find **zenX Native Social Login** (v1.1.0), and click **Install**, then make sure it shows as enabled/installed.
+4. Grant the plugin's admin page (if any) to other admin profiles under Admin Access if needed; the superuser profile is granted automatically.
+
+## Configure / use
+
+Tools > Social Login: enter each provider's client ID/secret (stored in configuration, shown masked), enable/disable providers, set the callback/redirect URI shown on that page in each provider's developer console. Keys: `JNS_SOCIAL_ENABLED`, `JNS_SOCIAL_ALLOW_CREATE_ACCOUNT`, `JNS_SOCIAL_AUTO_LINK_VERIFIED_EMAIL`, per-provider `JNS_SOCIAL_<PROVIDER>_ENABLED/_CLIENT_ID/_CLIENT_SECRET`, plus `JNS_SOCIAL_FACEBOOK_GRAPH_VERSION`, `JNS_SOCIAL_PAYPAL_ENVIRONMENT` (default sandbox), `JNS_SOCIAL_APPLE_TEAM_ID/_KEY_ID/_PRIVATE_KEY`, `JNS_SOCIAL_MICROSOFT_TENANT` (default common), `JNS_SOCIAL_X_REQUEST_EMAIL` (hidden group `zenX Social Login`).
+
+## Upgrade
+
+1. Back up files and database.
+2. Copy the new version folder alongside the old one (`zc_plugins/JnsSocialLogin/<new-version>/`), then in **Modules > Plugin Manager** install/upgrade to the new version. Do not uninstall first — uninstalling removes settings (see below).
+3. After Plugin Manager shows the new version installed, the old version folder may be deleted.
+4. Reinstalling this same version (v1.1.0): replace the files in `zc_plugins/JnsSocialLogin/v1.1.0/` and re-run Install in Plugin Manager if prompted; existing data and settings are preserved (installers are idempotent and never overwrite existing configuration values).
 
 ## Uninstall
 
-Go to **Modules > Plugin Manager**, select the plugin and click
-**Uninstall**. Uninstalling removes the plugin's files from the store
-and its admin pages. Check the plugin's own notes below for anything
-it stores in the database that uninstalling does or does not remove.
+In **Modules > Plugin Manager**, click **Uninstall** for zenX Native Social Login, then optionally delete the `zc_plugins/JnsSocialLogin/v1.1.0/` folder. No core files were edited, so nothing else needs reverting.
 
-## Configure
+### Data retained on uninstall
 
-Settings live at **Tools > Social Login**. Credentials are masked and replace-only — saved values are never shown on screen, so leave a secret field blank to keep the saved value:
-- **Social Login Enabled** (default on).
-- **Social Login Create Account** — whether a social login can create a new store account (default on).
-- **Social Login Auto-Link Verified Email** — link to an existing account when the provider has verified the email (default on).
-- Per provider: enabled, Client ID and Client Secret. The page shows the exact callback URL to register, in this form: `https://yourstore.com/index.php?main_page=jns_social_login&action=callback&provider=<provider>`.
-- **Facebook Graph Version** (default v23.0).
-- **PayPal Environment** — `sandbox` by default; set to `live` for real PayPal logins.
-- Apple also needs **Team ID**, **Key ID** and the **.p8 Private Key**. Microsoft has a **Tenant** setting (default `common`, which allows personal and work/school accounts). X has a **Request Email** setting (off by default, because the X app must enable email access first).
+`<DB_PREFIX>jns_social_login_identities` (provider-to-customer links), customer accounts/address book rows created by social signup, and the `zenX Social Login` configuration group. All `JNS_SOCIAL_*` keys (including stored client secrets) and the admin page registration are removed — copy secrets elsewhere first if you may reinstall.
 
-## How to use it
+## Purge (delete retained data permanently)
 
-1. For each provider, create the app in that provider's developer console and copy the client ID and secret into **Tools > Social Login**.
-2. Add the callback URL shown on that page to the provider's app, exactly as shown.
-3. Enable the provider and test it yourself in a private browser window: log in with the provider, and check the account it creates or links.
-4. If a provider does not return a name or email, the shopper is sent to a short completion form to fill in the missing details.
+Only do this after uninstalling, with a fresh database backup. In the SQL below replace `<DB_PREFIX>` with your store's table prefix from `includes/configure.php` (`DB_PREFIX`, often empty — then just remove the placeholder).
 
-Day to day: nothing to do unless a provider changes its app settings. If a login stops working, check the provider's app first — expired secrets and changed callback URLs are the usual causes.
+```sql
+DROP TABLE IF EXISTS `<DB_PREFIX>jns_social_login_identities`;
+DELETE FROM `<DB_PREFIX>configuration` WHERE configuration_key LIKE 'JNS_SOCIAL_%';
+DELETE FROM `<DB_PREFIX>configuration_group` WHERE configuration_group_title = 'zenX Social Login';
+-- Customer accounts created via social login are ordinary customers; delete them in admin if unwanted.
+```
+
+Also remove any leftover admin-page rows if present: `DELETE FROM `<DB_PREFIX>admin_pages` WHERE page_key LIKE 'toolsJns%';` — only for this plugin's page key, and only if you are sure no other zenX plugin uses it.
+
+## External services
+
+Only the providers you configure, contacted server-side (cURL) and via customer redirect during login: Facebook (`facebook.com`, `graph.facebook.com`), Google (`accounts.google.com`, `oauth2.googleapis.com`, `openidconnect.googleapis.com`), Apple (`appleid.apple.com`), Microsoft (`login.microsoftonline.com`, `graph.microsoft.com`), Amazon (`amazon.com`, `api.amazon.com`), PayPal (`paypal.com` / sandbox), X (`x.com`, `api.x.com`), LinkedIn (`linkedin.com`, `api.linkedin.com`), GitHub (`github.com`, `api.github.com`), Yahoo (`api.login.yahoo.com`), Discord (`discord.com`), Spotify (`accounts.spotify.com`, `api.spotify.com`), Twitch (`id.twitch.tv`, `api.twitch.tv`). Each provider receives the usual OAuth data (client id, redirect URI, authorization code/token exchange) and returns profile/email per its scopes. No OneAll or other intermediary; unconfigured providers are never contacted.
 
 ## Notes and conflicts
 
-State CSRF protection is used for every provider and PKCE where supported. Existing accounts auto-link only on a provider-verified email. Keep your client secrets out of chat, email and screenshots.
-## Tested on a clean store
+Table name honors `DB_PREFIX`. Provider apps must be registered by you; review each provider's terms/privacy requirements.
 
-Test-installed Dec 11, 2026 on a fresh Zen Cart 2.2.2 store with only the demo catalog. All 13 providers install enabled but with no credentials saved, and no social buttons show on the login page until credentials are entered — as intended. The account-creation code originally called `zen_config()`, a helper that only exists when the One-Page Checkout plugin is installed; fixed the same way as Shipping Insurance (the plugin now defines the helper itself when missing). A full OAuth login was not tested here because it needs a real developer app for each provider; test each provider yourself in a private browser window after entering its credentials.
+## License
 
----
-*zenX plugin for Zen Cart. Install on a test copy of your store first, and keep a backup.*
+GPL-2.0 — see LICENSE.

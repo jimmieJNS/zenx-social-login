@@ -10,7 +10,7 @@ function jns_social_save($key, $value) {
     $db->Execute("INSERT INTO " . TABLE_CONFIGURATION
         . " (configuration_title, configuration_key, configuration_value, configuration_description,"
         . " configuration_group_id, sort_order, date_added) VALUES ('" . zen_db_input($key) . "','"
-        . zen_db_input($key) . "','" . zen_db_input($value) . "','Managed in Tools > Social Login.',903,10,NOW())"
+        . zen_db_input($key) . "','" . zen_db_input($value) . "','Managed in Tools > Social Login.',(SELECT configuration_group_id FROM " . TABLE_CONFIGURATION_GROUP . " WHERE configuration_group_title = 'zenX Social Login' LIMIT 1),10,NOW())"
         . " ON DUPLICATE KEY UPDATE configuration_value=VALUES(configuration_value), last_modified=NOW()");
 }
 $providers = [

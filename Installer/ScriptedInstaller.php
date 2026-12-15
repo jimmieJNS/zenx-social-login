@@ -36,22 +36,36 @@ class ScriptedInstaller extends ScriptedInstallBase
     protected function executeInstall()
     {
         global $db;
+        // Resolve the configuration group by title so a preferred id already
+        // used by another plugin on a vanilla store is never hijacked.
+        $groupId = 0;
         $check = $db->Execute("SELECT configuration_group_id FROM " . TABLE_CONFIGURATION_GROUP
-            . " WHERE configuration_group_id = 903");
-        if ($check->EOF) {
-            $db->Execute("INSERT INTO " . TABLE_CONFIGURATION_GROUP
-                . " (configuration_group_id, configuration_group_title, configuration_group_description, sort_order, visible)"
-                . " VALUES (903, 'zenX Social Login', 'Native social login settings (Tools > Social Login)', 903, 0)");
+            . " WHERE configuration_group_title = 'zenX Social Login' LIMIT 1");
+        if (!$check->EOF) {
+            $groupId = (int)$check->fields['configuration_group_id'];
         } else {
-            $db->Execute("UPDATE " . TABLE_CONFIGURATION_GROUP . " SET visible = 0 WHERE configuration_group_id = 903");
+            $idCheck = $db->Execute("SELECT configuration_group_id FROM " . TABLE_CONFIGURATION_GROUP
+                . " WHERE configuration_group_id = 903 LIMIT 1");
+            if ($idCheck->EOF) {
+                $db->Execute("INSERT INTO " . TABLE_CONFIGURATION_GROUP
+                    . " (configuration_group_id, configuration_group_title, configuration_group_description, sort_order, visible)"
+                    . " VALUES (903, 'zenX Social Login', 'Native social login settings (Tools > Social Login)', 903, 0)");
+                $groupId = 903;
+            } else {
+                $db->Execute("INSERT INTO " . TABLE_CONFIGURATION_GROUP
+                    . " (configuration_group_title, configuration_group_description, sort_order, visible)"
+                    . " VALUES ('zenX Social Login', 'Native social login settings (Tools > Social Login)', 903, 0)");
+                $groupId = (int)$db->Insert_ID();
+            }
         }
+        $db->Execute("UPDATE " . TABLE_CONFIGURATION_GROUP . " SET visible = 0 WHERE configuration_group_id = " . $groupId);
         $sort = 10;
         foreach (self::settingDefs() as $key => [$title, $default]) {
             $this->addConfigurationKey($key, [
                 'configuration_title' => $title,
                 'configuration_value' => $default,
                 'configuration_description' => 'Managed masked in Tools > Social Login.',
-                'configuration_group_id' => 903,
+                'configuration_group_id' => $groupId,
                 'sort_order' => $sort++,
             ]);
         }
@@ -70,6 +84,7 @@ class ScriptedInstaller extends ScriptedInstallBase
         zen_deregister_admin_pages(['toolsJnsSocialLogin']);
         zen_register_admin_page('toolsJnsSocialLogin', 'BOX_TOOLS_JNS_SOCIAL_LOGIN',
             'FILENAME_JNS_SOCIAL_LOGIN', '', 'tools', 'Y', 19);
+        $db->Execute("INSERT IGNORE INTO " . TABLE_ADMIN_PAGES_TO_PROFILES . " (profile_id, page_key) VALUES (1, 'toolsJnsSocialLogin')");
         $db->Execute("INSERT IGNORE INTO " . TABLE_ADMIN_PAGES_TO_PROFILES . " (profile_id, page_key)"
             . " SELECT DISTINCT profile_id, 'toolsJnsSocialLogin' FROM " . TABLE_ADMIN_PAGES_TO_PROFILES
             . " WHERE page_key = 'toolsJnsTemplateSettings'");
