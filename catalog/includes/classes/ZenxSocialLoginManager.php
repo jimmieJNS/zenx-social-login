@@ -1,25 +1,22 @@
 <?php
+/** @license GNU General Public License v2.0 (GPL-2.0) — see LICENSE */
 /** Native universal social OAuth/OIDC. No OneAll or other intermediary. */
-
-// zen_config() is provided by the One-Page Checkout plugin on stores that have
-// it; on a stock store it does not exist. It only reads a defined configuration
-// constant (or returns the default), so define the same tiny helper here when
-// it is missing. The guard keeps this from colliding with OPC when present.
-if (!function_exists('zen_config')) {
-    function zen_config(string $key, mixed $default = null): mixed
-    {
-        return defined($key) ? constant($key) : $default;
-    }
-}
-class JnsSocialLoginManager
+class ZenxSocialLoginManager
 {
     public static function setting($key, $default = '')
     {
-        return defined($key) ? (string)constant($key) : (string)$default;
+        if (defined($key)) return (string)constant($key);
+        // Dual-read: pre-rename stores keep the legacy JNS_ configuration
+        // key (settings/credentials preserved); fresh installs use ZENX_.
+        if (strpos((string)$key, 'ZENX_') === 0) {
+            $legacy = 'JNS_' . substr((string)$key, 5);
+            if (defined($legacy)) return (string)constant($legacy);
+        }
+        return (string)$default;
     }
     public static function enabled()
     {
-        return self::setting('JNS_SOCIAL_ENABLED', '0') === '1';
+        return self::setting('ZENX_SOCIAL_ENABLED', '0') === '1';
     }
     public static function providers()
     {
@@ -42,12 +39,12 @@ class JnsSocialLoginManager
     private static function credentialKeys($provider)
     {
         $p = strtoupper($provider);
-        return ["JNS_SOCIAL_{$p}_CLIENT_ID", "JNS_SOCIAL_{$p}_CLIENT_SECRET"];
+        return ["ZENX_SOCIAL_{$p}_CLIENT_ID", "ZENX_SOCIAL_{$p}_CLIENT_SECRET"];
     }
     public static function providerEnabled($provider)
     {
         return self::enabled()
-            && self::setting('JNS_SOCIAL_' . strtoupper($provider) . '_ENABLED', '0') === '1';
+            && self::setting('ZENX_SOCIAL_' . strtoupper($provider) . '_ENABLED', '0') === '1';
     }
     public static function providerConfigured($provider)
     {
@@ -55,9 +52,9 @@ class JnsSocialLoginManager
         [$idKey, $secretKey] = self::credentialKeys($provider);
         if (trim(self::setting($idKey)) === '') return false;
         if ($provider === 'apple') {
-            return trim(self::setting('JNS_SOCIAL_APPLE_TEAM_ID')) !== ''
-                && trim(self::setting('JNS_SOCIAL_APPLE_KEY_ID')) !== ''
-                && trim(self::setting('JNS_SOCIAL_APPLE_PRIVATE_KEY')) !== '';
+            return trim(self::setting('ZENX_SOCIAL_APPLE_TEAM_ID')) !== ''
+                && trim(self::setting('ZENX_SOCIAL_APPLE_KEY_ID')) !== ''
+                && trim(self::setting('ZENX_SOCIAL_APPLE_PRIVATE_KEY')) !== '';
         }
         return trim(self::setting($secretKey)) !== '';
     }
@@ -67,29 +64,38 @@ class JnsSocialLoginManager
     }
     public static function callbackUrl($provider)
     {
-        $base = rtrim((string)HTTP_SERVER, '/') . '/' . ltrim((string)DIR_WS_CATALOG, '/');
+        // Optional override when the provider-registered redirect URI uses a
+        // different host than HTTP_SERVER (e.g. www vs apex). Must match the
+        // URI registered with the provider exactly.
+        $override = trim(self::setting('ZENX_SOCIAL_CALLBACK_BASE'));
+        $base = rtrim($override !== '' ? $override : (string)HTTP_SERVER, '/')
+            . '/' . ltrim((string)DIR_WS_CATALOG, '/');
+        // Legacy catalog page name kept for the callback so redirect URIs
+        // already registered with providers keep working; the
+        // zenx_social_login page is the same handler and can be
+        // registered instead. See README.
         return $base . 'index.php?main_page=jns_social_login&action=callback&provider=' . rawurlencode($provider);
     }
     public static function startUrl($provider)
     {
-        return zen_href_link('jns_social_login', 'action=start&provider=' . rawurlencode($provider), 'SSL');
+        return zen_href_link('zenx_social_login', 'action=start&provider=' . rawurlencode($provider), 'SSL');
     }
     public static function buttonsHtml($linkMode = false)
     {
         $providers = self::configuredProviders();
         if ($providers === []) return '';
         $heading = $linkMode ? 'Connect a social account' : 'Continue with';
-        $html = '<section class="jns-social-login" aria-label="' . htmlspecialchars($heading, ENT_QUOTES, 'UTF-8') . '">'
-            . '<div class="jns-social-login-heading">' . htmlspecialchars($heading, ENT_QUOTES, 'UTF-8') . '</div>'
-            . '<div class="jns-social-login-buttons">';
+        $html = '<section class="zenx-social-login" aria-label="' . htmlspecialchars($heading, ENT_QUOTES, 'UTF-8') . '">'
+            . '<div class="zenx-social-login-heading">' . htmlspecialchars($heading, ENT_QUOTES, 'UTF-8') . '</div>'
+            . '<div class="zenx-social-login-buttons">';
         foreach ($providers as $provider) {
             $meta = self::providers()[$provider];
-            $html .= '<a class="jns-social-btn jns-social-' . $meta['class'] . '" href="'
-                . htmlspecialchars(self::startUrl($provider), ENT_QUOTES, 'UTF-8') . '">'
+            $html .= '<a class="zenx-social-btn zenx-social-' . $meta['class'] . '" href="'
+                . htmlspecialchars(html_entity_decode(self::startUrl($provider), ENT_QUOTES, 'UTF-8'), ENT_QUOTES, 'UTF-8') . '">'
                 . '<span aria-hidden="true">' . htmlspecialchars($meta['short'], ENT_QUOTES, 'UTF-8') . '</span>'
                 . htmlspecialchars($meta['label'], ENT_QUOTES, 'UTF-8') . '</a>';
         }
-        return $html . '</div><div class="jns-social-login-divider"><span>or</span></div></section>';
+        return $html . '</div><div class="zenx-social-login-divider"><span>or</span></div></section>';
     }
     public static function authorizationUrl($provider)
     {
@@ -101,7 +107,7 @@ class JnsSocialLoginManager
         $verifier = rtrim(strtr(base64_encode(random_bytes(48)), '+/', '-_'), '=');
         $challenge = rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '=');
         if ($provider === 'apple') $state = self::appleSignedState($nonce);
-        $_SESSION['jns_social_oauth'] = [
+        $_SESSION['zenx_social_oauth'] = [
             'provider' => $provider, 'state' => $state, 'verifier' => $verifier,
             'nonce' => $nonce, 'created' => time(),
             'return_page' => (string)($_GET['return_page'] ?? ''),
@@ -115,7 +121,17 @@ class JnsSocialLoginManager
                 $params = $base + ['scope' => 'public_profile,email'];
                 return 'https://www.facebook.com/' . self::facebookVersion() . '/dialog/oauth?' . http_build_query($params);
             case 'google':
-                $params = $base + $pkce + ['scope' => 'openid email profile', 'nonce' => $nonce,
+                // Address/phone are sensitive Google scopes (People API). They are
+                // prefill-only and OFF unless ZENX_SOCIAL_GOOGLE_ADDRESS_PREFILL=1,
+                // because unverified apps get a warning screen and public use
+                // needs Google verification. The completion form is the
+                // reliable path and never depends on these scopes.
+                $scope = 'openid email profile';
+                if (self::setting('ZENX_SOCIAL_GOOGLE_ADDRESS_PREFILL', '0') === '1') {
+                    $scope .= ' https://www.googleapis.com/auth/user.addresses.read'
+                        . ' https://www.googleapis.com/auth/user.phonenumbers.read';
+                }
+                $params = $base + $pkce + ['scope' => $scope, 'nonce' => $nonce,
                     'access_type' => 'online', 'prompt' => 'select_account'];
                 return 'https://accounts.google.com/o/oauth2/v2/auth?' . http_build_query($params);
             case 'apple':
@@ -134,7 +150,7 @@ class JnsSocialLoginManager
                 return 'https://' . $host . '/connect?' . http_build_query($params);
             case 'x':
                 $scope = 'tweet.read users.read'
-                    . (self::setting('JNS_SOCIAL_X_REQUEST_EMAIL', '0') === '1' ? ' users.email' : '');
+                    . (self::setting('ZENX_SOCIAL_X_REQUEST_EMAIL', '0') === '1' ? ' users.email' : '');
                 return 'https://x.com/i/oauth2/authorize?' . http_build_query($base + $pkce + ['scope' => $scope]);
             case 'linkedin':
                 return 'https://www.linkedin.com/oauth/v2/authorization?'
@@ -159,15 +175,15 @@ class JnsSocialLoginManager
     }
     public static function microsoftTenant()
     {
-        $tenant = trim(self::setting('JNS_SOCIAL_MICROSOFT_TENANT', 'common'));
+        $tenant = trim(self::setting('ZENX_SOCIAL_MICROSOFT_TENANT', 'common'));
         return preg_match('/^[A-Za-z0-9.-]+$/', $tenant) ? $tenant : 'common';
     }
     private static function appleStateKey()
     {
-        return hash('sha256', trim(self::setting('JNS_SOCIAL_APPLE_CLIENT_ID')) . '|'
-            . trim(self::setting('JNS_SOCIAL_APPLE_TEAM_ID')) . '|'
-            . trim(self::setting('JNS_SOCIAL_APPLE_KEY_ID')) . '|'
-            . trim(self::setting('JNS_SOCIAL_APPLE_PRIVATE_KEY')), true);
+        return hash('sha256', trim(self::setting('ZENX_SOCIAL_APPLE_CLIENT_ID')) . '|'
+            . trim(self::setting('ZENX_SOCIAL_APPLE_TEAM_ID')) . '|'
+            . trim(self::setting('ZENX_SOCIAL_APPLE_KEY_ID')) . '|'
+            . trim(self::setting('ZENX_SOCIAL_APPLE_PRIVATE_KEY')), true);
     }
     private static function appleSignedState($nonce)
     {
@@ -184,12 +200,12 @@ class JnsSocialLoginManager
     }
     private static function facebookVersion()
     {
-        $v = trim(self::setting('JNS_SOCIAL_FACEBOOK_GRAPH_VERSION', 'v23.0'));
+        $v = trim(self::setting('ZENX_SOCIAL_FACEBOOK_GRAPH_VERSION', 'v23.0'));
         return preg_match('/^v\d+\.\d+$/', $v) ? $v : 'v23.0';
     }
     public static function paypalEnvironment()
     {
-        return self::setting('JNS_SOCIAL_PAYPAL_ENVIRONMENT', 'sandbox') === 'live' ? 'live' : 'sandbox';
+        return self::setting('ZENX_SOCIAL_PAYPAL_ENVIRONMENT', 'sandbox') === 'live' ? 'live' : 'sandbox';
     }
     public static function exchangeAndProfile($provider, $code, $verifier, $callback = [], $nonce = '')
     {
@@ -216,7 +232,17 @@ class JnsSocialLoginManager
                 $token = self::httpJson('POST', 'https://oauth2.googleapis.com/token',
                     $tokenForm + ['client_id' => $clientId, 'client_secret' => $secret, 'code_verifier' => $verifier]);
                 $profile = self::bearerProfile('https://openidconnect.googleapis.com/v1/userinfo', $token, 'Google');
-                return self::oidcProfile($provider, $profile);
+                $result = self::oidcProfile($provider, $profile);
+                if (self::setting('ZENX_SOCIAL_GOOGLE_ADDRESS_PREFILL', '0') === '1') {
+                    // Prefill-only: any People API failure is ignored and the
+                    // customer simply fills in the completion form manually.
+                    try {
+                        $result['address_prefill'] = self::googlePeoplePrefill($token);
+                    } catch (Throwable $e) {
+                        $result['address_prefill'] = [];
+                    }
+                }
+                return $result;
             case 'apple':
                 $token = self::httpJson('POST', 'https://appleid.apple.com/auth/token', $tokenForm + [
                     'client_id' => $clientId, 'client_secret' => self::appleClientSecret($clientId),
@@ -260,7 +286,7 @@ class JnsSocialLoginManager
                 $token = self::httpJson('POST', 'https://api.x.com/2/oauth2/token',
                     $tokenForm + ['client_id' => $clientId, 'code_verifier' => $verifier], [$basic]);
                 $access = self::accessToken($token, 'X');
-                $fields = self::setting('JNS_SOCIAL_X_REQUEST_EMAIL', '0') === '1'
+                $fields = self::setting('ZENX_SOCIAL_X_REQUEST_EMAIL', '0') === '1'
                     ? 'name,username,confirmed_email' : 'name,username';
                 $result = self::httpJson('GET', 'https://api.x.com/2/users/me?user.fields=' . $fields,
                     [], ['Authorization: Bearer ' . $access]);
@@ -347,9 +373,9 @@ class JnsSocialLoginManager
     }
     private static function appleClientSecret($clientId)
     {
-        $teamId = trim(self::setting('JNS_SOCIAL_APPLE_TEAM_ID'));
-        $keyId = trim(self::setting('JNS_SOCIAL_APPLE_KEY_ID'));
-        $privateKey = str_replace('\\n', "\n", trim(self::setting('JNS_SOCIAL_APPLE_PRIVATE_KEY')));
+        $teamId = trim(self::setting('ZENX_SOCIAL_APPLE_TEAM_ID'));
+        $keyId = trim(self::setting('ZENX_SOCIAL_APPLE_KEY_ID'));
+        $privateKey = str_replace('\\n', "\n", trim(self::setting('ZENX_SOCIAL_APPLE_PRIVATE_KEY')));
         if (strpos($privateKey, 'BEGIN PRIVATE KEY') === false) {
             $privateKey = "-----BEGIN PRIVATE KEY-----\n"
                 . chunk_split(preg_replace('/\s+/', '', $privateKey), 64, "\n")
@@ -487,14 +513,68 @@ class JnsSocialLoginManager
         }
         return $data;
     }
+    private static function googlePeoplePrefill(array $token)
+    {
+        global $db;
+        $access = self::accessToken($token, 'Google');
+        $people = self::httpJson('GET',
+            'https://people.googleapis.com/v1/people/me?personFields=addresses,phoneNumbers',
+            [], ['Authorization: Bearer ' . $access]);
+        $prefill = [];
+        $address = null;
+        foreach ((array)($people['addresses'] ?? []) as $row) {
+            if (!is_array($row)) continue;
+            if ($address === null) $address = $row;
+            if (!empty($row['metadata']['primary'])) { $address = $row; break; }
+        }
+        if (is_array($address)) {
+            $prefill['street_address'] = trim((string)($address['streetAddress'] ?? ''));
+            $prefill['city'] = trim((string)($address['city'] ?? ''));
+            $prefill['state'] = trim((string)($address['region'] ?? ''));
+            $prefill['postcode'] = trim((string)($address['postalCode'] ?? ''));
+            $iso = strtoupper(trim((string)($address['countryCode'] ?? '')));
+            if ($iso !== '') {
+                $r = $db->Execute("SELECT countries_id FROM " . TABLE_COUNTRIES
+                    . " WHERE countries_iso_code_2 = '" . zen_db_input($iso) . "' LIMIT 1");
+                if (!$r->EOF) {
+                    $prefill['country_id'] = (int)$r->fields['countries_id'];
+                    if ($prefill['state'] !== '') {
+                        $z = $db->Execute("SELECT zone_id FROM " . TABLE_ZONES
+                            . " WHERE zone_country_id = " . $prefill['country_id']
+                            . " AND (upper(zone_code) = '" . zen_db_input(strtoupper($prefill['state'])) . "'"
+                            . " OR upper(zone_name) = '" . zen_db_input(strtoupper($prefill['state'])) . "')"
+                            . " LIMIT 1");
+                        if (!$z->EOF) $prefill['zone_id'] = (int)$z->fields['zone_id'];
+                    }
+                }
+            }
+        }
+        foreach ((array)($people['phoneNumbers'] ?? []) as $row) {
+            if (!is_array($row)) continue;
+            $phone = trim((string)($row['value'] ?? ''));
+            if ($phone === '') continue;
+            $prefill['telephone'] = $phone;
+            if (!empty($row['metadata']['primary'])) break;
+        }
+        return array_filter($prefill, static function ($v) { return $v !== '' && $v !== 0; });
+    }
     public static function resolveCustomer(array $profile)
     {
         global $db;
         if ($profile['provider_user_id'] === '') throw new RuntimeException('Provider did not return an account ID.');
-        $r = $db->Execute("SELECT customers_id FROM " . TABLE_JNS_SOCIAL_LOGIN_IDENTITIES
-            . " WHERE provider='" . zen_db_input($profile['provider']) . "' AND provider_user_id='"
+        $r = $db->Execute("SELECT i.customers_id, c.customers_id AS existing_id"
+            . " FROM " . TABLE_ZENX_SOCIAL_LOGIN_IDENTITIES . " i"
+            . " LEFT JOIN " . TABLE_CUSTOMERS . " c ON c.customers_id = i.customers_id"
+            . " WHERE i.provider='" . zen_db_input($profile['provider']) . "' AND i.provider_user_id='"
             . zen_db_input($profile['provider_user_id']) . "' LIMIT 1");
-        if (!$r->EOF) return (int)$r->fields['customers_id'];
+        if (!$r->EOF) {
+            if (!empty($r->fields['existing_id'])) return (int)$r->fields['customers_id'];
+            // Customer was deleted in admin: drop the stale identity so the
+            // next social sign-in can create/link an account cleanly.
+            $db->Execute("DELETE FROM " . TABLE_ZENX_SOCIAL_LOGIN_IDENTITIES
+                . " WHERE provider='" . zen_db_input($profile['provider']) . "' AND provider_user_id='"
+                . zen_db_input($profile['provider_user_id']) . "'");
+        }
 
         if (!empty($_SESSION['customer_id']) && zen_is_logged_in() && !zen_in_guest_checkout()) {
             $customerId = (int)$_SESSION['customer_id'];
@@ -508,7 +588,7 @@ class JnsSocialLoginManager
             . " WHERE customers_email_address='" . zen_db_input($profile['email']) . "' LIMIT 1");
         if (!$r->EOF) {
             if ((int)$r->fields['customers_authorization'] === 4) throw new RuntimeException('Account is banned.');
-            $canLink = self::setting('JNS_SOCIAL_AUTO_LINK_VERIFIED_EMAIL', '1') === '1'
+            $canLink = self::setting('ZENX_SOCIAL_AUTO_LINK_VERIFIED_EMAIL', '1') === '1'
                 && !empty($profile['email_verified']);
             if (!$canLink) {
                 throw new RuntimeException('An account already uses that email. Sign in first, then connect this social account from My Account.');
@@ -517,7 +597,7 @@ class JnsSocialLoginManager
             self::linkIdentity($customerId, $profile);
             return $customerId;
         }
-        if (self::setting('JNS_SOCIAL_ALLOW_CREATE_ACCOUNT', '1') !== '1') {
+        if (self::setting('ZENX_SOCIAL_ALLOW_CREATE_ACCOUNT', '1') !== '1') {
             throw new RuntimeException('No store account matches that social login.');
         }
         $customerId = self::createCustomer($profile);
@@ -527,7 +607,7 @@ class JnsSocialLoginManager
     private static function linkIdentity($customerId, array $profile)
     {
         global $db;
-        $db->Execute("INSERT INTO " . TABLE_JNS_SOCIAL_LOGIN_IDENTITIES
+        $db->Execute("INSERT INTO " . TABLE_ZENX_SOCIAL_LOGIN_IDENTITIES
             . " (customers_id, provider, provider_user_id, email, date_created, last_login_date) VALUES ("
             . (int)$customerId . ",'" . zen_db_input($profile['provider']) . "','"
             . zen_db_input($profile['provider_user_id']) . "','" . zen_db_input($profile['email'])
@@ -568,6 +648,171 @@ class JnsSocialLoginManager
             . " global_product_notifications) VALUES (" . $customerId . ",NOW(),0,NOW(),NOW(),0)");
         return $customerId;
     }
+    /**
+     * A social sign-in only shares name/email. New accounts are created with a
+     * blank placeholder address, so prompt for address + phone right after
+     * sign-in until the default address is complete. Returning customers who
+     * already have a complete address and phone are never prompted again.
+     */
+    public static function customerAddressData($customerId)
+    {
+        global $db;
+        $r = $db->Execute("SELECT c.customers_firstname, c.customers_lastname,"
+            . " c.customers_email_address, c.customers_telephone,"
+            . " c.customers_default_address_id,"
+            . " a.address_book_id, a.entry_company, a.entry_firstname, a.entry_lastname,"
+            . " a.entry_street_address, a.entry_suburb, a.entry_city, a.entry_state,"
+            . " a.entry_postcode, a.entry_country_id, a.entry_zone_id"
+            . " FROM " . TABLE_CUSTOMERS . " c"
+            . " LEFT JOIN " . TABLE_ADDRESS_BOOK . " a"
+            . " ON a.address_book_id = c.customers_default_address_id"
+            . " AND a.customers_id = c.customers_id"
+            . " WHERE c.customers_id = " . (int)$customerId . " LIMIT 1");
+        if ($r->EOF) return null;
+        $f = $r->fields;
+        return [
+            'customers_id' => (int)$customerId,
+            'first_name' => (string)($f['entry_firstname'] ?: $f['customers_firstname']),
+            'last_name' => (string)($f['entry_lastname'] ?: $f['customers_lastname']),
+            'email' => (string)$f['customers_email_address'],
+            'telephone' => (string)$f['customers_telephone'],
+            'address_book_id' => (int)($f['address_book_id'] ?? 0),
+            'company' => (string)($f['entry_company'] ?? ''),
+            'street_address' => (string)($f['entry_street_address'] ?? ''),
+            'suburb' => (string)($f['entry_suburb'] ?? ''),
+            'city' => (string)($f['entry_city'] ?? ''),
+            'state' => (string)($f['entry_state'] ?? ''),
+            'postcode' => (string)($f['entry_postcode'] ?? ''),
+            'country_id' => (int)($f['entry_country_id'] ?? 0),
+            'zone_id' => (int)($f['entry_zone_id'] ?? 0),
+        ];
+    }
+    public static function customerNeedsAddressCompletion($customerId)
+    {
+        $d = self::customerAddressData($customerId);
+        if ($d === null) return false;
+        if ($d['address_book_id'] <= 0) return true;
+        if (mb_strlen(trim($d['street_address'])) < (int)zen_config('ENTRY_STREET_ADDRESS_MIN_LENGTH')) return true;
+        if (mb_strlen(trim($d['city'])) < (int)zen_config('ENTRY_CITY_MIN_LENGTH')) return true;
+        if (mb_strlen(trim($d['postcode'])) < (int)zen_config('ENTRY_POSTCODE_MIN_LENGTH')) return true;
+        if (zen_config('ACCOUNT_STATE') === 'true'
+            && $d['zone_id'] <= 0
+            && mb_strlen(trim($d['state'])) < (int)zen_config('ENTRY_STATE_MIN_LENGTH')) return true;
+        if (mb_strlen(trim($d['telephone'])) < (int)zen_config('ENTRY_TELEPHONE_MIN_LENGTH')) return true;
+        return false;
+    }
+    public static function validateAddress(array $in)
+    {
+        global $db;
+        $clean = [
+            'first_name' => trim(strip_tags((string)($in['firstname'] ?? ''))),
+            'last_name' => trim(strip_tags((string)($in['lastname'] ?? ''))),
+            'company' => trim(strip_tags((string)($in['company'] ?? ''))),
+            'street_address' => trim(strip_tags((string)($in['street_address'] ?? ''))),
+            'suburb' => trim(strip_tags((string)($in['suburb'] ?? ''))),
+            'city' => trim(strip_tags((string)($in['city'] ?? ''))),
+            'state' => trim(strip_tags((string)($in['state'] ?? ''))),
+            'postcode' => trim(strip_tags((string)($in['postcode'] ?? ''))),
+            'country_id' => (int)($in['zone_country_id'] ?? 0),
+            'zone_id' => (int)($in['zone_id'] ?? 0),
+            'telephone' => trim(strip_tags((string)($in['telephone'] ?? ''))),
+        ];
+        $errors = [];
+        if (mb_strlen($clean['first_name']) < (int)zen_config('ENTRY_FIRST_NAME_MIN_LENGTH')) $errors[] = 'first_name';
+        if (mb_strlen($clean['last_name']) < (int)zen_config('ENTRY_LAST_NAME_MIN_LENGTH')) $errors[] = 'last_name';
+        if (mb_strlen($clean['street_address']) < (int)zen_config('ENTRY_STREET_ADDRESS_MIN_LENGTH')) $errors[] = 'street_address';
+        if (mb_strlen($clean['city']) < (int)zen_config('ENTRY_CITY_MIN_LENGTH')) $errors[] = 'city';
+        if (mb_strlen($clean['postcode']) < (int)zen_config('ENTRY_POSTCODE_MIN_LENGTH')) $errors[] = 'postcode';
+        if (mb_strlen($clean['telephone']) < (int)zen_config('ENTRY_TELEPHONE_MIN_LENGTH')) $errors[] = 'telephone';
+        $country = $db->Execute("SELECT countries_id FROM " . TABLE_COUNTRIES
+            . " WHERE countries_id = " . $clean['country_id'] . " AND status != 0 LIMIT 1");
+        if ($country->EOF) {
+            $errors[] = 'country_id';
+        } elseif (zen_config('ACCOUNT_STATE') === 'true') {
+            $zones = $db->Execute("SELECT zone_id FROM " . TABLE_ZONES
+                . " WHERE zone_country_id = " . $clean['country_id']);
+            if (!$zones->EOF) {
+                // Country has states/provinces: the chosen zone must belong to it.
+                $zone = $db->Execute("SELECT zone_id FROM " . TABLE_ZONES
+                    . " WHERE zone_id = " . $clean['zone_id']
+                    . " AND zone_country_id = " . $clean['country_id'] . " LIMIT 1");
+                if ($zone->EOF && $clean['state'] !== '') {
+                    // Accept a typed state name/code (e.g. provider prefill).
+                    $zone = $db->Execute("SELECT zone_id FROM " . TABLE_ZONES
+                        . " WHERE zone_country_id = " . $clean['country_id']
+                        . " AND (upper(zone_code) = '" . zen_db_input(strtoupper($clean['state'])) . "'"
+                        . " OR upper(zone_name) = '" . zen_db_input(strtoupper($clean['state'])) . "')"
+                        . " LIMIT 1");
+                    if (!$zone->EOF) $clean['zone_id'] = (int)$zone->fields['zone_id'];
+                }
+                if ($zone->EOF) $errors[] = 'zone_id';
+                else $clean['state'] = '';
+            } else {
+                $clean['zone_id'] = 0;
+                if (mb_strlen($clean['state']) < (int)zen_config('ENTRY_STATE_MIN_LENGTH')) $errors[] = 'state';
+            }
+        }
+        return [$errors, $clean];
+    }
+    public static function saveCustomerAddress($customerId, array $d)
+    {
+        global $db, $zco_notifier;
+        $customerId = (int)$customerId;
+        $existing = self::customerAddressData($customerId);
+        $addressId = (int)($existing['address_book_id'] ?? 0);
+        $fields = "entry_company = '" . zen_db_input(substr($d['company'], 0, 64)) . "',"
+            . " entry_firstname = '" . zen_db_input(substr($d['first_name'], 0, 32)) . "',"
+            . " entry_lastname = '" . zen_db_input(substr($d['last_name'], 0, 32)) . "',"
+            . " entry_street_address = '" . zen_db_input(substr($d['street_address'], 0, 128)) . "',"
+            . " entry_suburb = '" . zen_db_input(substr($d['suburb'], 0, 128)) . "',"
+            . " entry_postcode = '" . zen_db_input(substr($d['postcode'], 0, 64)) . "',"
+            . " entry_city = '" . zen_db_input(substr($d['city'], 0, 128)) . "',"
+            . " entry_state = '" . zen_db_input(substr($d['state'], 0, 128)) . "',"
+            . " entry_country_id = " . (int)$d['country_id'] . ","
+            . " entry_zone_id = " . (int)$d['zone_id'];
+        if ($addressId > 0) {
+            // Fill in the blank placeholder created at social sign-up.
+            $db->Execute("UPDATE " . TABLE_ADDRESS_BOOK . " SET " . $fields
+                . " WHERE address_book_id = " . $addressId
+                . " AND customers_id = " . $customerId);
+        } else {
+            $db->Execute("INSERT INTO " . TABLE_ADDRESS_BOOK
+                . " (customers_id, entry_gender, entry_company, entry_firstname, entry_lastname,"
+                . " entry_street_address, entry_suburb, entry_postcode, entry_city, entry_state,"
+                . " entry_country_id, entry_zone_id) VALUES (" . $customerId . ",'',"
+                . "'" . zen_db_input(substr($d['company'], 0, 64)) . "',"
+                . "'" . zen_db_input(substr($d['first_name'], 0, 32)) . "',"
+                . "'" . zen_db_input(substr($d['last_name'], 0, 32)) . "',"
+                . "'" . zen_db_input(substr($d['street_address'], 0, 128)) . "',"
+                . "'" . zen_db_input(substr($d['suburb'], 0, 128)) . "',"
+                . "'" . zen_db_input(substr($d['postcode'], 0, 64)) . "',"
+                . "'" . zen_db_input(substr($d['city'], 0, 128)) . "',"
+                . "'" . zen_db_input(substr($d['state'], 0, 128)) . "',"
+                . (int)$d['country_id'] . "," . (int)$d['zone_id'] . ")");
+            $addressId = (int)$db->Insert_ID();
+        }
+        // Default address serves as both billing and shipping in Zen Cart.
+        $db->Execute("UPDATE " . TABLE_CUSTOMERS . " SET"
+            . " customers_firstname = '" . zen_db_input(substr($d['first_name'], 0, 32)) . "',"
+            . " customers_lastname = '" . zen_db_input(substr($d['last_name'], 0, 32)) . "',"
+            . " customers_telephone = '" . zen_db_input(substr($d['telephone'], 0, 32)) . "',"
+            . " customers_default_address_id = " . $addressId
+            . " WHERE customers_id = " . $customerId);
+        if ((int)($_SESSION['customer_id'] ?? 0) === $customerId) {
+            $_SESSION['customer_first_name'] = $d['first_name'];
+            $_SESSION['customer_last_name'] = $d['last_name'];
+            $_SESSION['customer_country_id'] = (int)$d['country_id'];
+            $_SESSION['customer_zone_id'] = (int)$d['zone_id'];
+            $_SESSION['customer_default_address_id'] = $addressId;
+            if (empty($_SESSION['sendto'])) $_SESSION['sendto'] = $addressId;
+            if (empty($_SESSION['billto'])) $_SESSION['billto'] = $addressId;
+        }
+        $zco_notifier->notify('NOTIFY_ZENX_SOCIAL_ADDRESS_COMPLETED', [
+            'customers_id' => $customerId,
+            'address_book_id' => $addressId,
+        ]);
+        return $addressId;
+    }
     public static function loginCustomer($customerId)
     {
         global $db, $zco_notifier;
@@ -579,7 +824,7 @@ class JnsSocialLoginManager
         $customer = new Customer();
         $customer->login((int)$customerId, true);
         if (defined('SESSION_RECREATE') && SESSION_RECREATE === 'True') zen_session_recreate();
-        $db->Execute("UPDATE " . TABLE_JNS_SOCIAL_LOGIN_IDENTITIES
+        $db->Execute("UPDATE " . TABLE_ZENX_SOCIAL_LOGIN_IDENTITIES
             . " SET last_login_date=NOW() WHERE customers_id=" . (int)$customerId);
         $db->Execute("UPDATE " . TABLE_CUSTOMERS . " SET last_login_ip='"
             . zen_db_input((string)($_SERVER['REMOTE_ADDR'] ?? '')) . "' WHERE customers_id=" . (int)$customerId);

@@ -1,7 +1,4 @@
 <?php
-return [
-    'NAVBAR_TITLE' => 'Social Login',
-    'HEADING_TITLE' => 'Finish signing in',
-    'TEXT_COMPLETE_PROFILE' => 'Your social account did not share everything we need. Please confirm your name and email to finish.',
-    'TEXT_SOCIAL_ERROR' => 'Social sign-in could not be completed. Please try again or sign in with your email and password.',
-];
+/** @license GNU General Public License v2.0 (GPL-2.0) — see LICENSE */
+// Legacy callback page alias: same defines as the zenx page.
+return require __DIR__ . '/lang.zenx_social_login.php';

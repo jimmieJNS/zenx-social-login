@@ -1,12 +1,14 @@
 <?php
+/**
+ * @license GNU General Public License v2.0 (GPL-2.0) — see LICENSE
+ */
 return [
-    'pluginVersion' => 'v1.1.0',
+    'pluginVersion' => 'v1.1.3',
     'pluginName' => 'zenX Native Social Login',
     'pluginDescription' => 'Native OAuth/OIDC login for zenX: Facebook, Google, Apple, Microsoft, Amazon, PayPal, X, LinkedIn, GitHub, Yahoo, Discord, Spotify and Twitch. No OneAll or other intermediary. Credentials are managed masked in Tools > Social Login; buttons show only for configured providers.',
     'pluginAuthor' => 'zenX',
     'pluginId' => 0,
-    'zcVersions' => ['v2.2.0', 'v2.2.1', 'v2.2.2'],
-    'changelog' => 'v1.1.0 universal providers 2026-12-10; v1.0.0 initial release',
-    'github_repo' => '',
+    'zcVersions' => ['v220', 'v221', 'v222'],
+    'changelog' => 'v1.1.3 2026-12-21: admin layout only (Jimmie style: General tab, one tab per provider, Help tab, search, expand/collapse, sticky save bar, unsaved-changes warning, status badges/cards, labels left with help and fields right, dark/light) - no configuration, data or login behavior changes; v1.1.2 2026-12-17: renamed to zenX (ZenxSocialLogin folder, zenx_social_login admin/catalog pages, zenx-social-* classes/ids/session keys; legacy catalog page kept as alias so provider-registered redirect URIs keep working, ZENX_SOCIAL_* settings dual-read legacy JNS_ keys), with installer migration from the pre-rename registration, admin page and stored setting helpers - settings, tables and data preserved, delete the old plugin folder after installing; v1.1.1 2026-12-17: database tables renamed to zenx_ prefix (installer migrates legacy table names preserving data; uninstall/purge lists zenx_ tables only). v1.1.0 universal providers 2026-12-10; v1.0.0 initial release',
     'pluginGroups' => [],
 ];
