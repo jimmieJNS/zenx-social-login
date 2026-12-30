@@ -119,8 +119,8 @@ try {
             }
         }
         if (empty($zenx_social_address['country_id'])) {
-            $zenx_social_address['country_id'] = (int)(zen_config('SHOW_CREATE_ACCOUNT_DEFAULT_COUNTRY')
-                ?: zen_config('STORE_COUNTRY'));
+            $zenx_social_address['country_id'] = (int)(ZenxSocialLoginManager::coreConfig('SHOW_CREATE_ACCOUNT_DEFAULT_COUNTRY')
+                ?: ZenxSocialLoginManager::coreConfig('STORE_COUNTRY'));
         }
         $zenx_social_profile = [
             'first_name' => $zenx_social_address['first_name'] ?? '',

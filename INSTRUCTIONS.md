@@ -30,3 +30,7 @@ completely after uninstalling, drop that table (add your DB_PREFIX).
 
 ## License
 GPL-2.0 — see LICENSE.
+
+## v1.1.4 (2026-12-23)
+
+Compatibility widened to Zen Cart 2.0.0-2.2.3 (PHP 8.0+). Installer configuration key writes/deletes now fall back to direct DB writes on 2.0.0; zen_config() calls replaced with a local defined()-based helper (zen_config only exists where a plugin provides it / in newer cores). No settings or data changes; upgrade via Plugin Manager as usual and delete the old version folder afterwards.

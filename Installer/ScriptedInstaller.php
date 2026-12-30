@@ -4,6 +4,43 @@ use Zencart\PluginSupport\ScriptedInstaller as ScriptedInstallBase;
 
 class ScriptedInstaller extends ScriptedInstallBase
 {
+
+    /** ScriptedInstallHelpers (addConfigurationKey/deleteConfigurationKeys/
+     *  addConfigurationGroup) arrived in Zen Cart 2.0.1; on 2.0.0 do the
+     *  same work directly. addConfigurationGroup also changed signature:
+     *  2.0.1 takes (string $title, array $properties), 2.1+ takes
+     *  (array $properties). */
+    private function zenxAddConfigurationKey(string $key, array $properties): void
+    {
+        if (method_exists($this, 'addConfigurationKey')) {
+            $this->addConfigurationKey($key, $properties);
+            return;
+        }
+        global $db;
+        $exists = $db->Execute("SELECT configuration_id FROM " . TABLE_CONFIGURATION
+            . " WHERE configuration_key = '" . $db->prepare_input($key) . "' LIMIT 1");
+        if (!$exists->EOF) return;
+        $data = ['configuration_key' => $key, 'date_added' => 'now()'];
+        foreach (['configuration_title', 'configuration_value', 'configuration_description',
+                  'configuration_group_id', 'sort_order', 'use_function', 'set_function',
+                  'val_function'] as $field) {
+            if (isset($properties[$field])) $data[$field] = $properties[$field];
+        }
+        zen_db_perform(TABLE_CONFIGURATION, $data);
+    }
+
+    private function zenxDeleteConfigurationKeys(array $keys): void
+    {
+        if (method_exists($this, 'deleteConfigurationKeys')) {
+            $this->deleteConfigurationKeys($keys);
+            return;
+        }
+        if (empty($keys)) return;
+        global $db;
+        $list = implode("','", array_map(static fn ($v) => $db->prepare_input((string)$v), $keys));
+        $db->Execute("DELETE FROM " . TABLE_CONFIGURATION
+            . " WHERE configuration_key IN ('" . $list . "')");
+    }
     public static function settingDefs()
     {
         $defs = [
@@ -157,7 +194,7 @@ class ScriptedInstaller extends ScriptedInstallBase
         $sort = 10;
         foreach (self::settingDefs() as $key => [$title, $default]) {
             if ($this->zenxLegacyConfigExists($key)) { $sort++; continue; }
-            $this->addConfigurationKey($key, [
+            $this->zenxAddConfigurationKey($key, [
                 'configuration_title' => $title,
                 'configuration_value' => $default,
                 'configuration_description' => 'Managed masked in Tools > Social Login.',
@@ -198,7 +235,7 @@ class ScriptedInstaller extends ScriptedInstallBase
     {
         zen_deregister_admin_pages(['toolsZenxSocialLogin']);
         $zenxKeys = array_keys(self::settingDefs());
-        $this->deleteConfigurationKeys(array_merge($zenxKeys,
+        $this->zenxDeleteConfigurationKeys(array_merge($zenxKeys,
             array_map(static fn($k) => 'JNS_' . substr((string)$k, 5), $zenxKeys)));
         parent::executeUninstall();
     }

@@ -1,6 +1,6 @@
 # zenX Native Social Login
 
-Native OAuth/OIDC for Zen Cart 2.2. No OneAll or other intermediary.
+Native OAuth/OIDC for Zen Cart 2.0.0-2.2.3. No OneAll or other intermediary.
 Providers: Facebook, Google, Apple, Microsoft, Amazon, PayPal, X, LinkedIn,
 GitHub, Yahoo, Discord, Spotify and Twitch.
 
@@ -32,3 +32,7 @@ with providers keep working with no provider-side changes. You may
 register the `zenx_social_login` callback instead; both run the same
 handler. Settings are stored as `ZENX_SOCIAL_*` on fresh installs;
 pre-rename `JNS_SOCIAL_*` rows are dual-read and preserved.
+
+## v1.1.4 (2026-12-23)
+
+Compatibility widened to Zen Cart 2.0.0-2.2.3 (PHP 8.0+). Installer configuration key writes/deletes now fall back to direct DB writes on 2.0.0; zen_config() calls replaced with a local defined()-based helper (zen_config only exists where a plugin provides it / in newer cores). No settings or data changes; upgrade via Plugin Manager as usual and delete the old version folder afterwards.

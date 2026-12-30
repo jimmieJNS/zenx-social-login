@@ -164,7 +164,7 @@ html[data-theme="dark"] .zxsl .zxsl-tab.active,body.dark .zxsl .zxsl-tab.active{
 <body>
 <?php require DIR_WS_INCLUDES . 'header.php'; ?>
 <div class="container-fluid zxsl" id="zxslWrap">
-<h1>zenX Social Login <span class="zxsl-badge">v1.1.3</span></h1>
+<h1>zenX Social Login <span class="zxsl-badge">v1.1.4</span></h1>
 <div class="zxsl-badges">
 <span class="zxsl-badge <?php echo $zxslMaster ? 'on' : 'off'; ?>">Social login <?php echo $zxslMaster ? 'ON' : 'off'; ?></span>
 <span class="zxsl-badge <?php echo $zxslConfigured > 0 ? 'on' : 'warn'; ?>"><?php echo (int)$zxslConfigured; ?> of <?php echo count($providers); ?> providers configured</span>

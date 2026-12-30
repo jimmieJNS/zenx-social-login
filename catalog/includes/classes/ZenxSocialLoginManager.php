@@ -3,6 +3,12 @@
 /** Native universal social OAuth/OIDC. No OneAll or other intermediary. */
 class ZenxSocialLoginManager
 {
+    /** self::coreConfig() is not in Zen Cart 2.0/2.1 core (it ships with some
+     *  plugins); read the configuration constant directly instead. */
+    public static function coreConfig($key, $default = null)
+    {
+        return defined($key) ? constant($key) : $default;
+    }
     public static function setting($key, $default = '')
     {
         if (defined($key)) return (string)constant($key);
@@ -629,9 +635,9 @@ class ZenxSocialLoginManager
             . zen_db_input(substr($profile['last_name'], 0, 32))
             . "','0001-01-01 00:00:00','" . zen_db_input($profile['email']) . "','',0,'','"
             . zen_db_input(zen_encrypt_password($password)) . "','',0,0,'HTML',"
-            . (int)zen_config('CUSTOMERS_APPROVAL_AUTHORIZATION') . ",0,0,'','" . $ip . "','" . $ip . "')");
+            . (int)self::coreConfig('CUSTOMERS_APPROVAL_AUTHORIZATION') . ",0,0,'','" . $ip . "','" . $ip . "')");
         $customerId = (int)$db->Insert_ID();
-        $countryId = (int)zen_config('STORE_COUNTRY');
+        $countryId = (int)self::coreConfig('STORE_COUNTRY');
         $db->Execute("INSERT INTO " . TABLE_ADDRESS_BOOK
             . " (customers_id, entry_gender, entry_company, entry_firstname, entry_lastname,"
             . " entry_street_address, entry_suburb, entry_postcode, entry_city, entry_state,"
@@ -692,13 +698,13 @@ class ZenxSocialLoginManager
         $d = self::customerAddressData($customerId);
         if ($d === null) return false;
         if ($d['address_book_id'] <= 0) return true;
-        if (mb_strlen(trim($d['street_address'])) < (int)zen_config('ENTRY_STREET_ADDRESS_MIN_LENGTH')) return true;
-        if (mb_strlen(trim($d['city'])) < (int)zen_config('ENTRY_CITY_MIN_LENGTH')) return true;
-        if (mb_strlen(trim($d['postcode'])) < (int)zen_config('ENTRY_POSTCODE_MIN_LENGTH')) return true;
-        if (zen_config('ACCOUNT_STATE') === 'true'
+        if (mb_strlen(trim($d['street_address'])) < (int)self::coreConfig('ENTRY_STREET_ADDRESS_MIN_LENGTH')) return true;
+        if (mb_strlen(trim($d['city'])) < (int)self::coreConfig('ENTRY_CITY_MIN_LENGTH')) return true;
+        if (mb_strlen(trim($d['postcode'])) < (int)self::coreConfig('ENTRY_POSTCODE_MIN_LENGTH')) return true;
+        if (self::coreConfig('ACCOUNT_STATE') === 'true'
             && $d['zone_id'] <= 0
-            && mb_strlen(trim($d['state'])) < (int)zen_config('ENTRY_STATE_MIN_LENGTH')) return true;
-        if (mb_strlen(trim($d['telephone'])) < (int)zen_config('ENTRY_TELEPHONE_MIN_LENGTH')) return true;
+            && mb_strlen(trim($d['state'])) < (int)self::coreConfig('ENTRY_STATE_MIN_LENGTH')) return true;
+        if (mb_strlen(trim($d['telephone'])) < (int)self::coreConfig('ENTRY_TELEPHONE_MIN_LENGTH')) return true;
         return false;
     }
     public static function validateAddress(array $in)
@@ -718,17 +724,17 @@ class ZenxSocialLoginManager
             'telephone' => trim(strip_tags((string)($in['telephone'] ?? ''))),
         ];
         $errors = [];
-        if (mb_strlen($clean['first_name']) < (int)zen_config('ENTRY_FIRST_NAME_MIN_LENGTH')) $errors[] = 'first_name';
-        if (mb_strlen($clean['last_name']) < (int)zen_config('ENTRY_LAST_NAME_MIN_LENGTH')) $errors[] = 'last_name';
-        if (mb_strlen($clean['street_address']) < (int)zen_config('ENTRY_STREET_ADDRESS_MIN_LENGTH')) $errors[] = 'street_address';
-        if (mb_strlen($clean['city']) < (int)zen_config('ENTRY_CITY_MIN_LENGTH')) $errors[] = 'city';
-        if (mb_strlen($clean['postcode']) < (int)zen_config('ENTRY_POSTCODE_MIN_LENGTH')) $errors[] = 'postcode';
-        if (mb_strlen($clean['telephone']) < (int)zen_config('ENTRY_TELEPHONE_MIN_LENGTH')) $errors[] = 'telephone';
+        if (mb_strlen($clean['first_name']) < (int)self::coreConfig('ENTRY_FIRST_NAME_MIN_LENGTH')) $errors[] = 'first_name';
+        if (mb_strlen($clean['last_name']) < (int)self::coreConfig('ENTRY_LAST_NAME_MIN_LENGTH')) $errors[] = 'last_name';
+        if (mb_strlen($clean['street_address']) < (int)self::coreConfig('ENTRY_STREET_ADDRESS_MIN_LENGTH')) $errors[] = 'street_address';
+        if (mb_strlen($clean['city']) < (int)self::coreConfig('ENTRY_CITY_MIN_LENGTH')) $errors[] = 'city';
+        if (mb_strlen($clean['postcode']) < (int)self::coreConfig('ENTRY_POSTCODE_MIN_LENGTH')) $errors[] = 'postcode';
+        if (mb_strlen($clean['telephone']) < (int)self::coreConfig('ENTRY_TELEPHONE_MIN_LENGTH')) $errors[] = 'telephone';
         $country = $db->Execute("SELECT countries_id FROM " . TABLE_COUNTRIES
             . " WHERE countries_id = " . $clean['country_id'] . " AND status != 0 LIMIT 1");
         if ($country->EOF) {
             $errors[] = 'country_id';
-        } elseif (zen_config('ACCOUNT_STATE') === 'true') {
+        } elseif (self::coreConfig('ACCOUNT_STATE') === 'true') {
             $zones = $db->Execute("SELECT zone_id FROM " . TABLE_ZONES
                 . " WHERE zone_country_id = " . $clean['country_id']);
             if (!$zones->EOF) {
@@ -749,7 +755,7 @@ class ZenxSocialLoginManager
                 else $clean['state'] = '';
             } else {
                 $clean['zone_id'] = 0;
-                if (mb_strlen($clean['state']) < (int)zen_config('ENTRY_STATE_MIN_LENGTH')) $errors[] = 'state';
+                if (mb_strlen($clean['state']) < (int)self::coreConfig('ENTRY_STATE_MIN_LENGTH')) $errors[] = 'state';
             }
         }
         return [$errors, $clean];
