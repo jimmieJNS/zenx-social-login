@@ -1,4 +1,5 @@
 <?php
+if (!defined('IS_ADMIN_FLAG') && PHP_SAPI !== 'cli') { die('Illegal Access'); }
 /** @license GNU General Public License v2.0 (GPL-2.0) — see LICENSE */
 $zco_notifier->notify('NOTIFY_HEADER_START_ZENX_SOCIAL_LOGIN');
 require_once dirname(__DIR__, 4) . '/includes/classes/ZenxSocialLoginManager.php';

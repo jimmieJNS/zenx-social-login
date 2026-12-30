@@ -1,4 +1,5 @@
 <?php
+if (!defined('IS_ADMIN_FLAG') && !is_file('includes/application_top.php')) { die('Illegal Access'); }
 /** @license GNU General Public License v2.0 (GPL-2.0) — see LICENSE */
 /** Tools > Social Login. Native OAuth; secrets are replace-only and never rendered. */
 require 'includes/application_top.php';
@@ -164,7 +165,7 @@ html[data-theme="dark"] .zxsl .zxsl-tab.active,body.dark .zxsl .zxsl-tab.active{
 <body>
 <?php require DIR_WS_INCLUDES . 'header.php'; ?>
 <div class="container-fluid zxsl" id="zxslWrap">
-<h1>zenX Social Login <span class="zxsl-badge">v1.1.4</span></h1>
+<h1>zenX Social Login <span class="zxsl-badge">v1.1.5</span></h1>
 <div class="zxsl-badges">
 <span class="zxsl-badge <?php echo $zxslMaster ? 'on' : 'off'; ?>">Social login <?php echo $zxslMaster ? 'ON' : 'off'; ?></span>
 <span class="zxsl-badge <?php echo $zxslConfigured > 0 ? 'on' : 'warn'; ?>"><?php echo (int)$zxslConfigured; ?> of <?php echo count($providers); ?> providers configured</span>
